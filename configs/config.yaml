@@ -1,0 +1,36 @@
+system:
+  name: "dimension-oriented-agent-framework"
+  parallel: true
+
+nvidia:
+  model: "meta/llama-3.1-70b-instruct"
+  temperature: 0.2
+  max_tokens: 512
+
+dimensions:
+  - name: "abstract_analysis"
+    class_path: "backend.app.dimensions.abstract_analysis.AbstractAnalysisDimension"
+    weight: 0.55
+    params:
+      max_bullets: 6
+
+  - name: "pattern_analysis"
+    class_path: "backend.app.dimensions.pattern_analysis.PatternAnalysisDimension"
+    weight: 0.45
+    params:
+      top_k: 8
+
+agents:
+  - name: "nvidia_llm"
+    type: "llm"
+    class_path: "backend.app.agents.llm_agent.LLMAgent"
+    params:
+      system_prompt: |
+        You are an expert analyst. You will be given a dimension representation derived from user input.
+        Produce a helpful, accurate response focusing on that dimension only.
+
+fusion:
+  class_path: "backend.app.fusion.simple_fusion.SimpleFusion"
+  params:
+    strategy: "weighted_concat"
+
