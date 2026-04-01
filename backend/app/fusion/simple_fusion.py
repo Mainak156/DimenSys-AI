@@ -1,19 +1,18 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
-from typing import Any, Dict
-
-from .base import Fusion
+from typing import Any, Dict, List
 
 
 @dataclass
 class SimpleFusion:
     """
-    A small fusion layer.
+    Enhanced fusion layer.
 
     Strategy `weighted_concat`:
-    - Each dimension's agent output is labeled and concatenated.
-    - The weight is included as a multiplier hint to the explanation.
+    - Uses dimension weight + confidence
+    - Includes structured dimension insights
+    - Produces explainable output
     """
 
     name: str = "simple_fusion"
@@ -23,35 +22,81 @@ class SimpleFusion:
         if self.strategy != "weighted_concat":
             raise ValueError(f"Unknown fusion strategy: {self.strategy}")
 
-        parts: list[str] = []
-        for dim_name, dim_payload in dimension_results.items():
-            w = weights.get(dim_name, 1.0)
+        parts: List[str] = []
+        explanations: List[str] = []
 
-            # Engine produces:
-            #   { representation: ..., agent_outputs: {agent_name: "..."} }
+        for dim_name, dim_payload in dimension_results.items():
+            weight = weights.get(dim_name, 1.0)
+
+            # -------------------------
+            # Extract structured dimension output
+            # -------------------------
+            rep = dim_payload.get("representation", {}).get("data", {})
+
+            value = rep.get("value", {})
+            confidence = rep.get("confidence", 0.5)
+            dim_explanation = rep.get("explanation", "")
+
+            score = round(weight * confidence, 3)
+
+            # -------------------------
+            # Agent Outputs
+            # -------------------------
             agent_outputs = dim_payload.get("agent_outputs") or {}
+
             if isinstance(agent_outputs, dict):
-                # Prefer concatenating all agent outputs for this dimension.
                 joined = "\n\n".join(
                     [str(v).strip() for _, v in agent_outputs.items() if str(v).strip()]
                 ).strip()
             else:
                 joined = str(agent_outputs).strip()
 
+            # -------------------------
+            # Build section
+            # -------------------------
+            section_parts = []
+
+            if value:
+                section_parts.append(f"🔍 Insight: {value}")
+
             if joined:
-                parts.append(f"[{dim_name} | weight={w:.2f}]\n{joined}")
+                section_parts.append(f"🤖 Agent:\n{joined}")
 
-        final_output = "\n\n".join(parts).strip() or "No agent outputs were produced."
+            section_text = "\n".join(section_parts).strip()
 
-        weight_summary = ", ".join([f"{k}={weights.get(k, 1.0):.2f}" for k in dimension_results.keys()])
+            if section_text:
+                parts.append(
+                    f"[{dim_name.upper()} | weight={weight:.2f} | confidence={confidence:.2f} | score={score}]\n{section_text}"
+                )
+
+            explanations.append(
+                f"{dim_name}: weight={weight:.2f}, confidence={confidence:.2f}, score={score}"
+            )
+
+        # -------------------------
+        # Final Output
+        # -------------------------
+        final_output = "\n\n".join(parts).strip() or "No meaningful outputs generated."
+
+        # -------------------------
+        # Explanation Layer
+        # -------------------------
+        weight_summary = ", ".join(
+            [f"{k}={weights.get(k, 1.0):.2f}" for k in dimension_results.keys()]
+        )
+
         explanation = (
-            "Fusion via weighted concatenation of per-dimension agent responses. "
-            f"Dimension weights used: {weight_summary}."
+            "Fusion performed using weighted concatenation with confidence-aware scoring.\n"
+            f"Dimension weights: {weight_summary}.\n"
+            f"Scoring details: {' | '.join(explanations)}"
         )
 
         return {
             "dimension_results": dimension_results,
             "final_output": final_output,
             "explanation": explanation,
+            "fusion_meta": {
+                "strategy": self.strategy,
+                "num_dimensions": len(dimension_results),
+            },
         }
-

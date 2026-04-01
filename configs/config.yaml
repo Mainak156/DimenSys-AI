@@ -10,15 +10,27 @@ nvidia:
 dimensions:
   - name: "abstract_analysis"
     class_path: "backend.app.dimensions.abstract_analysis.AbstractAnalysisDimension"
-    weight: 0.55
-    params:
-      max_bullets: 6
+    weight: 0.2
 
   - name: "pattern_analysis"
     class_path: "backend.app.dimensions.pattern_analysis.PatternAnalysisDimension"
-    weight: 0.45
-    params:
-      top_k: 8
+    weight: 0.15
+
+  - name: "risk_analysis"
+    class_path: "backend.app.dimensions.risk_analysis.RiskAnalysisDimension"
+    weight: 0.2
+
+  - name: "priority_analysis"
+    class_path: "backend.app.dimensions.priority.PriorityDimension"
+    weight: 0.15
+
+  - name: "time_analysis"
+    class_path: "backend.app.dimensions.time_analysis.TimeDimension"
+    weight: 0.15
+
+  - name: "cost_analysis"
+    class_path: "backend.app.dimensions.cost_analysis.CostDimension"
+    weight: 0.15
 
 agents:
   - name: "nvidia_llm"

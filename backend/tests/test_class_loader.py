@@ -1,6 +1,5 @@
 import unittest
 
-
 from backend.app.core.class_loader import load_class
 
 
@@ -19,4 +18,3 @@ class TestClassLoader(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
-

@@ -7,13 +7,6 @@ from typing import Any, Dict, List
 
 @dataclass
 class PatternAnalysisDimension:
-    """
-    Simple, deterministic pattern analysis.
-
-    It computes a top-k keyword list and a lightweight "pattern summary"
-    (e.g., whether the text looks question-like or directive-like).
-    """
-
     name: str = "pattern_analysis"
     top_k: int = 8
 
@@ -21,60 +14,19 @@ class PatternAnalysisDimension:
         text = str(data).strip()
         lowered = text.lower()
 
-        # Keyword frequency (letters/numbers only, avoid heavy NLP deps).
         tokens = re.findall(r"[A-Za-z][A-Za-z0-9'-]{2,}", lowered)
+
         stop = {
-            "the",
-            "and",
-            "for",
-            "with",
-            "that",
-            "this",
-            "from",
-            "into",
-            "are",
-            "was",
-            "were",
-            "will",
-            "can",
-            "could",
-            "should",
-            "would",
-            "about",
-            "your",
-            "you",
-            "but",
-            "not",
-            "have",
-            "has",
-            "had",
-            "they",
-            "them",
-            "their",
-            "there",
-            "here",
-            "what",
-            "why",
-            "how",
-            "when",
-            "then",
-            "than",
-            "which",
-            "while",
-            "where",
-            "who",
-            "may",
-            "might",
-            "also",
-            "make",
-            "makes",
-            "reduce",
-            "reduce",
-            "get",
-            "using",
-            "use",
+            "the","and","for","with","that","this","from","into","are","was","were",
+            "will","can","could","should","would","about","your","you","but","not",
+            "have","has","had","they","them","their","there","here","what","why",
+            "how","when","then","than","which","while","where","who","may","might",
+            "also","make","makes","reduce","get","using","use"
         }
 
+        # -------------------------
+        # Keyword Extraction
+        # -------------------------
         freq: Dict[str, int] = {}
         for t in tokens:
             if t in stop:
@@ -84,23 +36,43 @@ class PatternAnalysisDimension:
         ranked = sorted(freq.items(), key=lambda kv: kv[1], reverse=True)
         keywords = [w for w, _ in ranked[: self.top_k]]
 
-        # Lightweight pattern signals.
+        # -------------------------
+        # Pattern Signals
+        # -------------------------
         signals: List[str] = []
+
         if "?" in text:
             signals.append("question-like")
-        if any(text.lower().startswith(prefix) for prefix in ("explain", "how", "why", "what", "when", "where", "who")):
+
+        if any(text.lower().startswith(p) for p in ("explain", "how", "why", "what")):
             signals.append("instruction-like")
-        if any(kw in lowered for kw in ("because", "so that", "therefore")):
+
+        if any(k in lowered for k in ("because", "therefore")):
             signals.append("reasoning-linked")
-        if any(kw in lowered for kw in ("reduce", "improve", "mitigate", "prevent", "fix")):
-            signals.append("containment-oriented")
+
+        if any(k in lowered for k in ("reduce", "improve", "fix", "suggest")):
+            signals.append("decision-seeking")
 
         pattern_summary = " + ".join(signals) if signals else "general"
 
-        return {
-            "keywords": keywords,
-            "pattern_summary": pattern_summary,
-            "text_length": len(text),
-            "source_text_preview": text[:200],
-        }
+        # -------------------------
+        # ✅ FIXED CONFIDENCE
+        # -------------------------
+        confidence = min(1.0, len(keywords) / max(1, self.top_k))
 
+        # -------------------------
+        # RETURN STRUCTURE
+        # -------------------------
+        return {
+            "value": {
+                "keywords": keywords,
+                "pattern_type": pattern_summary,
+            },
+            "confidence": round(confidence, 2),
+            "explanation": "Detected patterns using keyword frequency and heuristic signal detection.",
+            "meta": {
+                "text_length": len(text),
+                "num_keywords": len(keywords),
+                "preview": text[:200],
+            },
+        }
